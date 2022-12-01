@@ -1,0 +1,486 @@
+using System.Collections.Generic;
+using UnityEditor;
+using UnityEditor.Callbacks;
+using UnityEngine;
+
+public class ProgressionEditorWindow : EditorWindow
+    {
+        private Progression selected = null;
+        private GUISkin skin;
+
+
+        private Vector2 sideBarScrollView;
+        private Vector2 propertiesScrollView;
+
+        private bool updateSideBar = false;
+        private bool isLoaded = false;
+
+        private CharacterClassType addClassTypeEnumField = 0;
+        private Progression.ProgressionCharacterClass selectedClass = null;
+        private int selectedClassIndex;
+
+        private SerializedObject serializedObject;
+        private SerializedProperty currentProperty;
+
+        Color defaultGUIButtonColor;
+
+        private GUIStyle removeButtonStyle;
+        private GUISkin addButtonStyle;
+        private GUIStyle labelFieldStyle;
+
+        private class CharacterClassProgressionData
+        {
+            private List<bool> isShowing = new List<bool>();
+
+            public void InitializeStatsIsShowing(List<Progression.ProgressionStat> stats, bool clearOldList = true)
+            {
+                if (clearOldList)
+                {
+                    isShowing.Clear();
+                    for (int i = 0; i < stats.Count; i++)
+                    {
+                        isShowing.Add(false);
+                    }
+                }
+                else
+                {
+                    List<bool> oldValues = new List<bool>(isShowing);
+                    isShowing.Clear();
+                    for (int i = 0; i < stats.Count; i++)
+                    {
+                        if (i > oldValues.Count - 1)
+                        {
+                            isShowing.Add(false);
+                        }
+                        else
+                        {
+                            isShowing.Add(oldValues[i]);
+                        }
+                    }
+                }
+            }
+
+            public int GetIsShowingListCount()
+            {
+                return isShowing.Count;
+            }
+
+            public void SetStatShowingValue(int index, bool value)
+            {
+                isShowing[index] = value;
+            }
+
+            public List<bool> GetIsShowingArray()
+            {
+                return isShowing;
+            }
+
+            public bool GetStatShowingValue(int index)
+            {
+                return isShowing[index];
+            }
+        }
+
+        private CharacterClassProgressionData statsEnumDataClass;
+
+        public static void Open(Progression p)
+        {
+            ProgressionEditorWindow window = GetWindow<ProgressionEditorWindow>("Progression Editor");
+
+            if (p != null)
+            {
+                window.OnSelectionChange();
+            }
+
+            window.serializedObject = new SerializedObject(p);
+        }
+
+        private void OnEnable()
+        {
+            Selection.selectionChanged += OnSelectionChange;
+            if (!isLoaded)
+            {
+                skin = Resources.Load<GUISkin>("editorSkins");
+
+            }
+
+            
+            Color newColor = new Color();
+
+            ColorUtility.TryParseHtmlString("#ff8787", out newColor);
+            // select an item from list label style
+            labelFieldStyle = backgroundStyle(newColor);
+            labelFieldStyle.fontSize = 48;
+            labelFieldStyle.alignment = TextAnchor.MiddleCenter;
+            labelFieldStyle.normal.textColor = Color.white;
+            //  SetSelectedDefaults();
+
+            // delete button style
+            ColorUtility.TryParseHtmlString("#ff6b6b", out newColor);
+            removeButtonStyle = backgroundStyle(newColor);
+
+            ColorUtility.TryParseHtmlString("#f1f3f5", out newColor);
+            removeButtonStyle.normal.textColor = newColor;
+            removeButtonStyle.alignment = TextAnchor.MiddleCenter;
+            
+            
+            ColorUtility.TryParseHtmlString("#e03131", out newColor);
+            Texture2D removeHoverTexture = new Texture2D(1, 1);
+           
+
+                removeHoverTexture.SetPixel(0, 0, newColor);
+                removeHoverTexture.Apply();
+
+
+            removeButtonStyle.onHover.background = removeHoverTexture;
+            
+            isLoaded = true;
+        }
+
+        [OnOpenAsset(1)]
+        public static bool OnOpenAsset(int instanceID, int line)
+        {
+            Progression candidate = EditorUtility.InstanceIDToObject(instanceID) as Progression;
+            if (candidate != null)
+            {
+                Open(candidate);
+                return true;
+            }
+
+            return false;
+        }
+
+        void OnSelectionChange()
+        {
+            var candidate = EditorUtility.InstanceIDToObject(Selection.activeInstanceID) as Progression;
+            if (candidate == null) return;
+            selected = candidate;
+            selectedClass = null;
+            statsEnumDataClass = null;
+            Repaint();
+        }
+
+        private void OnGUI()
+        {
+            if (selected == null) return;
+            if (serializedObject == null) return;
+            currentProperty = serializedObject.FindProperty("characterClasses");
+
+            EditorGUILayout.BeginHorizontal();
+
+            EditorGUILayout.BeginVertical("box", GUILayout.MaxWidth(175), GUILayout.ExpandHeight(true));
+            sideBarScrollView = EditorGUILayout.BeginScrollView(sideBarScrollView, GUILayout.MaxWidth(175));
+
+            DrawSidebar(currentProperty);
+
+            EditorGUILayout.EndScrollView();
+
+            DrawAddCharacterClassTypeButton();
+
+            EditorGUILayout.EndVertical();
+            // if()
+
+            EditorGUILayout.BeginVertical("box", GUILayout.ExpandHeight(true), GUILayout.ExpandWidth(true));
+            if (selectedClass != null)
+            {
+                GUILayout.BeginHorizontal();
+                DrawClassLabelName();
+                DrawDeleteCharacterClassButton();
+                GUILayout.EndHorizontal();
+                GUILayout.Space(10);
+                propertiesScrollView =
+                    EditorGUILayout.BeginScrollView(propertiesScrollView, GUILayout.ExpandHeight(true));
+
+                DrawClassFields();
+                //DrawSelectedPropertiesPanel();
+
+                EditorGUILayout.EndScrollView();
+                GUILayout.Space(10);
+                DrawAddStatButton();
+            }
+            else
+            {
+                EditorGUILayout.BeginVertical(GUILayout.ExpandHeight(true));
+                GUILayout.FlexibleSpace();
+
+
+                EditorGUILayout.LabelField("Select an item from the list", labelFieldStyle);
+                GUILayout.FlexibleSpace();
+                EditorGUILayout.EndVertical();
+            }
+
+            EditorGUILayout.EndVertical();
+
+            EditorGUILayout.EndHorizontal();
+
+            Apply();
+        }
+
+
+        protected void DrawSidebar(SerializedProperty prop)
+        {
+            int index = 0;
+            foreach (Progression.ProgressionCharacterClass c in selected.GetProgressionClasses())
+            {
+                if (GUILayout.Button(c.characterClass.ToString(), GUILayout.Height(30)))
+                {
+                    selectedClass = c;
+                    selectedClassIndex = index;
+                    statsEnumDataClass = new CharacterClassProgressionData();
+                    statsEnumDataClass.InitializeStatsIsShowing(c.stats);
+                }
+
+                index++;
+            }
+        }
+
+        private void SetSelectedDefaults()
+        {
+            selectedClass = selected.GetProgressionClassAtIndex(0);
+            selectedClassIndex = 0;
+            statsEnumDataClass = new CharacterClassProgressionData();
+            statsEnumDataClass.InitializeStatsIsShowing(selectedClass.stats);
+        }
+
+        void DrawClassFields()
+        {
+            int index = 0;
+
+            if (selectedClass == null) return;
+            var statsCollection = new List<Progression.ProgressionStat>(selectedClass.stats);
+            foreach (Progression.ProgressionStat s in statsCollection)
+            {
+                if (statsEnumDataClass == null) break;
+
+                GUIStyle buttonOverlayStyle = skin.GetStyle("BannerButtonOverlay");
+
+                if (GUILayout.Button(s.stat.ToString()))
+                {
+                    statsEnumDataClass.SetStatShowingValue(index, !statsEnumDataClass.GetStatShowingValue(index));
+                }
+
+
+                DrawSelectedStatLevelsField(index);
+
+                index++;
+                GUILayout.Space(10);
+            }
+        }
+
+
+        void DrawSelectedStatLevelsField(int index)
+        {
+            if (index > statsEnumDataClass.GetIsShowingListCount()) return;
+
+            if (statsEnumDataClass.GetStatShowingValue(index))
+            {
+                GUILayout.BeginHorizontal();
+
+                GUILayout.BeginVertical();
+
+                selectedClass.stats[index].stat =
+                    (Stat) EditorGUILayout.EnumPopup(selectedClass.stats[index].stat, GUILayout.Width(150));
+                //  GUILayout.FlexibleSpace();
+
+                GUILayout.Space(5);
+
+                Progression.ProgressionStat statToDraw = selectedClass.stats[index];
+                DrawDeleteStatButton(index);
+
+                GUILayout.EndVertical();
+                GUILayout.Space(5);
+                EditorGUILayout.BeginVertical("box");
+                for (int i = 0; i < statToDraw.levels.Count; i++)
+                {
+                    EditorGUILayout.BeginHorizontal();
+
+                    EditorGUILayout.LabelField($"Level {i + 1}", GUILayout.Width(100),
+                        GUILayout.Height(25));
+                    statToDraw.levels[i] = EditorGUILayout.FloatField(statToDraw.levels[i], GUILayout.Height(25), GUILayout.ExpandWidth(true));
+
+                    Color buttonColor = Color.white;
+
+                    ColorUtility.TryParseHtmlString("#ff6b6b", out buttonColor);
+                    GUIStyle removeButtonSkin = backgroundStyle(buttonColor);
+                    removeButtonSkin.normal.textColor = Color.white;
+                    removeButtonSkin.alignment = TextAnchor.MiddleCenter;
+
+                    GUILayout.Space(5);
+                    if (GUILayout.Button("x", removeButtonSkin, GUILayout.Width(25), GUILayout.Height(25)))
+                    {
+                        statToDraw.levels.RemoveAt(i);
+                    }
+
+                    EditorGUILayout.EndHorizontal();
+                    GUILayout.Space(10);
+                }
+
+                EditorGUILayout.EndVertical();
+                GUILayout.EndHorizontal();
+
+                GUILayout.BeginVertical();
+
+                GUILayout.Space(10);
+                DrawAddRemoveLevelsButton(index);
+                GUILayout.Space(5);
+
+
+                GUILayout.EndVertical();
+            }
+        }
+
+        void DrawAddRemoveLevelsButton(int indexOfProgressionStat)
+        {
+            defaultGUIButtonColor = GUI.backgroundColor;
+            GUILayout.BeginHorizontal(GUILayout.MaxHeight(25));
+
+            Color newColor = Color.gray;
+            ColorUtility.TryParseHtmlString("#2b8a3e", out newColor);
+            GUI.backgroundColor = newColor;
+
+            GUILayout.FlexibleSpace();
+            if (GUILayout.Button("Add level", GUILayout.Width(100), GUILayout.Height(25)))
+            {
+                selected.AddLevelToStat(selectedClass, indexOfProgressionStat);
+            }
+
+            ColorUtility.TryParseHtmlString("#e03131", out newColor);
+
+            GUILayout.Space(15);
+            if (GUILayout.Button("Remove level", GUILayout.Width(100), GUILayout.Height(25)))
+            {
+                selected.RemoveLevelToStat(selectedClass, indexOfProgressionStat);
+            }
+
+
+            GUILayout.FlexibleSpace();
+            GUILayout.EndHorizontal();
+
+            GUI.backgroundColor = defaultGUIButtonColor;
+        }
+
+        void DrawDeleteStatButton(int indexOfProgressionStat)
+        {
+            defaultGUIButtonColor = GUI.backgroundColor;
+
+
+            // GUILayout.BeginHorizontal(GUILayout.MaxHeight(25));
+            Color newColor = Color.gray;
+            ColorUtility.TryParseHtmlString("#e03131", out newColor);
+            GUI.backgroundColor = newColor;
+            GUI.color = Color.white;
+            // GUILayout.FlexibleSpace();
+            if (GUILayout.Button("Remove Stat", GUILayout.Width(100), GUILayout.Height(25)))
+            {
+                GUI.color = Color.black;
+                if (EditorUtility.DisplayDialog("Delete Stat?",
+                        $"Are you sure you want to delete {selectedClass.stats[indexOfProgressionStat].stat.ToString()} stat?"
+                        , "Delete", "Cancel"))
+                {
+                    selected.RemoveStatFromProgressionClass(selectedClass, indexOfProgressionStat);
+                    //  statsEnumDataClass.InitializeStatsIsShowing(selectedClass.stats);
+                }
+            }
+
+            // GUILayout.FlexibleSpace();
+            // GUILayout.EndHorizontal();
+
+            GUI.backgroundColor = defaultGUIButtonColor;
+        }
+
+        void DrawClassLabelName()
+        {
+            GUIStyle labelStyle = new GUIStyle();
+            labelStyle.alignment = TextAnchor.MiddleCenter;
+            labelStyle.fontSize = 32;
+
+            Color labelColor = Color.white;
+            ColorUtility.TryParseHtmlString("#FF9400", out labelColor);
+
+            labelStyle.normal.textColor = labelColor;
+            labelStyle.fontStyle = FontStyle.Bold;
+            GUILayout.Label(selectedClass.characterClass.ToString(), labelStyle,
+                GUILayout.MaxHeight(40));
+        }
+
+
+        void DrawAddCharacterClassTypeButton()
+        {
+            defaultGUIButtonColor = GUI.backgroundColor;
+            Color buttonColor = Color.white;
+
+            ColorUtility.TryParseHtmlString("#20c997", out buttonColor);
+            GUIStyle addCharacterClassSkin = backgroundStyle(buttonColor);
+            addCharacterClassSkin.normal.textColor = Color.white;
+            addCharacterClassSkin.alignment = TextAnchor.MiddleCenter;
+            addClassTypeEnumField = (CharacterClassType) EditorGUILayout.EnumPopup(addClassTypeEnumField,
+                GUILayout.ExpandWidth(true), GUILayout.MaxWidth(175));
+
+            //   ColorUtility.TryParseHtmlString("#96f2d7", out buttonColor );
+
+            GUI.backgroundColor = buttonColor;
+
+            if (GUILayout.Button($"Add {addClassTypeEnumField.ToString()} Class ", addCharacterClassSkin,
+                    GUILayout.ExpandWidth(true),
+                    GUILayout.Height(20), GUILayout.MaxWidth(175)))
+            {
+                selectedClass = selected.AddProgressionClass(addClassTypeEnumField);
+            }
+
+            GUI.backgroundColor = defaultGUIButtonColor;
+        }
+
+        private void DrawAddStatButton()
+        {
+            if (GUILayout.Button("+ Add Stat", skin.GetStyle("AddButton"), GUILayout.MinWidth(150),
+                    GUILayout.ExpandWidth(true)))
+            {
+                if (selectedClass == null) return;
+                selected.AddProgressionStatToClass(selectedClassIndex, (Stat) 0);
+                statsEnumDataClass.InitializeStatsIsShowing(selectedClass.stats, false);
+            }
+        }
+
+
+        void DrawDeleteCharacterClassButton()
+        {
+          
+
+            // Color newColor = Color.gray;
+            // ColorUtility.TryParseHtmlString("#ff6b6b", out newColor);
+            // GUI.backgroundColor = newColor;
+            //
+            // Color fontColor = Color.white;
+            // ColorUtility.TryParseHtmlString("#f1f3f5", out fontColor);
+            // GUI.color = fontColor;
+            if (GUILayout.Button("DELETE CLASS", removeButtonStyle, GUILayout.Width(100)))
+            {
+                if (EditorUtility.DisplayDialog("Delete Class?",
+                        $"Warning! Are you sure you want to delete {selectedClass.ToString()}?"
+                        , "Delete", "Cancel"))
+                {
+                    selected.RemoveProgressionClass(selectedClassIndex);
+                    selectedClass = null;
+                }
+            }
+
+
+         
+        }
+
+        private void Apply()
+        {
+            serializedObject.ApplyModifiedProperties();
+        }
+
+        private GUIStyle backgroundStyle(Color color)
+        {
+            GUIStyle style = new GUIStyle();
+            Texture2D texture = new Texture2D(1, 1);
+
+            texture.SetPixel(0, 0, color);
+            texture.Apply();
+            style.normal.background = texture;
+            return style;
+        }
+    }
