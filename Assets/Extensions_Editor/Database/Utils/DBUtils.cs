@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Linq.Expressions;
 using System.Runtime.Serialization.Formatters.Binary;
+using System.Security.Cryptography;
 using UnityEditor;
 using UnityEngine;
 using Object = System.Object;
@@ -45,20 +46,20 @@ namespace Database
         public static void SaveDatabase()
         {
             var allMetas = DBRepo.Metas;
-
-            var path = Application.dataPath + "/Resources/";
-            if (!Path.IsPathFullyQualified(path))
+            
+            var resources = Application.dataPath + "/Resources/";
+            if (!Directory.Exists(resources))
             {
-                Directory.CreateDirectory(path);
+                Directory.CreateDirectory(resources);
             }
+            
             using (FileStream stream = File.Open(LocalPath, FileMode.Create))
             {
                 BinaryFormatter formatter = new BinaryFormatter();
 #pragma warning disable SYSLIB0011
                 formatter.Serialize(stream, allMetas);
 #pragma warning restore SYSLIB0011
-                AssetDatabase.Refresh();
-                Console.WriteLine($"File saved at: {LocalPath}");
+                Debug.Log($"File saved at: {LocalPath}");
             }
         }
 
