@@ -36,7 +36,7 @@ namespace Database
 			var listOfTypes = AppDomain.CurrentDomain.GetAssemblies()
 				.SelectMany(domainAssembly => domainAssembly.GetTypes())
 				.Where(type => type.IsSubclassOf(typeof(T)))
-				.Select(type => (T) DbUtils.CreateConstructor(typeof(T), typeof(DBMetaEntity))?.Invoke(DBRepo.FindMetaByName(typeof(T).Name + "_meta") ?? new DBMetaEntity(typeof(T).Name + "_meta")))
+				.Select(type => (T) DbUtils.CreateConstructor(typeof(T), typeof(DBMetaEntity))?.Invoke(DBRepo.Instance.FindMetaByName(typeof(T).Name + "_meta") ?? new DBMetaEntity(typeof(T).Name + "_meta")))
 				.ToArray();
 
 			return listOfTypes;

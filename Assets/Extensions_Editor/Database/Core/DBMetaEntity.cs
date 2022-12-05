@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using UnityEngine;
 
 namespace Database
 {
@@ -174,7 +175,7 @@ namespace Database
         internal void Register(DBEntity entity)
         {
             Store.Add(entity);
-            DBRepo.AddMeta(this);
+            DBRepo.Instance.AddMeta(this);
         }
 
         //unregister (remove) row

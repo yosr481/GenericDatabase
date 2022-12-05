@@ -4,6 +4,9 @@ using System.IO;
 using System.Linq;
 using System.Linq.Expressions;
 using System.Runtime.Serialization.Formatters.Binary;
+using UnityEditor;
+using UnityEngine;
+using Object = System.Object;
 
 namespace Database
 {
@@ -37,13 +40,13 @@ namespace Database
             ReusableList.Clear();
         }
 
-        private static readonly string LocalPath = 
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), AppDomain.CurrentDomain.FriendlyName, "SaveV1.bytes");
+        private static readonly string LocalPath = Application.dataPath + "/Resources/SaveV1.bytes";
+
         public static void SaveDatabase()
         {
             var allMetas = DBRepo.Metas;
 
-            var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), AppDomain.CurrentDomain.FriendlyName);
+            var path = Application.dataPath + "/Resources/";
             if (!Path.IsPathFullyQualified(path))
             {
                 Directory.CreateDirectory(path);
@@ -54,22 +57,23 @@ namespace Database
 #pragma warning disable SYSLIB0011
                 formatter.Serialize(stream, allMetas);
 #pragma warning restore SYSLIB0011
+                AssetDatabase.Refresh();
                 Console.WriteLine($"File saved at: {LocalPath}");
             }
         }
 
-        public static List<DBMetaEntity> Load()
+        public static void Load()
         {
             if (!File.Exists(LocalPath))
             {
-                return new List<DBMetaEntity>();
+                return;
             }
 
             using (FileStream stream = File.Open(LocalPath, FileMode.Open))
             {
                 BinaryFormatter formatter = new BinaryFormatter();
 #pragma warning disable SYSLIB0011
-                return (List<DBMetaEntity>)formatter.Deserialize(stream);
+                DBRepo.Instance.AddMetaList((List<DBMetaEntity>)formatter.Deserialize(stream));
 #pragma warning restore SYSLIB0011
             }
         }

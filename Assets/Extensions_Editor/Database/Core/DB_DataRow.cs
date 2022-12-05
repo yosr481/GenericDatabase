@@ -10,7 +10,7 @@ namespace Database
         {
             get
             {
-                if (_metaDefault == null) _metaDefault = DBRepo.FindMetaByName(typeof(T).Name + "_meta") ?? new DBMetaEntity(typeof(T).Name + "_meta");
+                if (_metaDefault == null) _metaDefault = DBRepo.Instance.FindMetaByName(typeof(T).Name + "_meta") ?? new DBMetaEntity(typeof(T).Name + "_meta");
                 return _metaDefault;
             }
         }
