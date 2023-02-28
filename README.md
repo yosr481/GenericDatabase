@@ -1,3 +1,5 @@
+:warning: **This is a _Work In Progress (WIP) project_, don't use it just yet!** :warning:
+
 # Fast InMemory Database for Unity 3D
 
 This is a lightweight, in-memory database for Unity 3D that allows you to store and manipulate your in-game data with ease. It is built entirely in C# without the use of SQL, making it faster and more efficient than traditional database systems.
