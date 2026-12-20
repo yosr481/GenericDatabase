@@ -1,21 +1,34 @@
-:warning: **This is a _Work In Progress (WIP) project_, don't use it just yet!** :warning:
+# GenericDatabase
 
-# Fast InMemory Database for Unity 3D
+A small in-memory database for Unity, written in plain C#, with an editor window for browsing the data. I wrote it in 2022 to practise generic code and abstractions.
 
-This is a lightweight, in-memory database for Unity 3D that allows you to store and manipulate your in-game data with ease. It is built entirely in C# without the use of SQL, making it faster and more efficient than traditional database systems.
-## Features
+## What it does
 
-- Fast and efficient in-memory storage
-- CRUD (Create, Read, Update, Delete) operations via code or Excel-like window
-- Extendable design allows for easy integration into your Unity 3D project
-- Pure C# implementation for maximum performance
+- Entity types (`DBMetaEntity`) hold entities (`DBEntity`) in an array-backed store, with lookup by id, name or index
+- Find, filter and sort entities with predicates
+- Save and load the whole database to a binary file under `Assets/Resources`
+- An editor window to browse entity types and their data: **Window > DBEditor**
 
-## Getting Started
+## Example
 
-To use this database in your Unity 3D project, simply download or clone the repository and add the `GenericDatabase` folder to your project.
+```csharp
+var missions = new DBMetaEntity("Missions");
+DBRepo.Instance.AddMeta(missions);
+
+var first = new DB_MissionDef(missions) { Name = "First contact" };
+
+var active = missions.FindEntities(
+    e => ((DB_MissionDef)e).CurrentStatus == DB_MissionDef.Status.Active);
+
+DbUtils.SaveDatabase();
+```
+
+The `Examples` folder has a few entity types (missions, objectives, rewards) that show how to define your own.
+
+## Status
+
+An experiment, not maintained. Saving uses `BinaryFormatter`, which newer .NET versions mark as unsafe for data you don't trust.
+
 ## License
 
-This project is licensed under the GNU General Public License v3.0. See the [LICENSE](https://github.com/yosr481/GenericDatabase/blob/master/LICENSE) file for details.
-## Contact
-
-If you have any questions or comments, feel free to contact the author at yosr481@gmail.com.
+GNU General Public License v3.0. See [LICENSE](LICENSE).
