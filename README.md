@@ -1,6 +1,6 @@
 # GenericDatabase
 
-A small in-memory database for Unity, written in plain C#, with an editor window for browsing the data. I wrote it in 2022 to practise generic code and abstractions.
+A small in-memory database for Unity, written in plain C#, with an editor window for browsing the data. I wrote it in 2022 to practice generic code and abstractions.
 
 ## What it does
 
